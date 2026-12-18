@@ -1,0 +1,14 @@
+const $=id=>document.getElementById(id), keys=['name','type','notes','xp0','xp1','k0','k1','d0','d1','t0','t1','buffs','evidence'];
+for(const [i,s] of [...'SPECIAL'].entries()){let l=document.createElement('label');l.textContent=s;let n=document.createElement('input');n.type='number';n.min=0;n.id='s'+i;l.append(n);$('special').append(l);keys.push(n.id)}
+let builds=[];try{builds=JSON.parse(localStorage.getItem('vault76-builds')||'[]')}catch{}
+function refresh(){ $('saved').replaceChildren();builds.forEach((b,i)=>{let o=document.createElement('option');o.value=i;o.textContent=b.name;$('saved').append(o)}) }
+function persist(){localStorage.setItem('vault76-builds',JSON.stringify(builds));refresh()}
+function val(id){let v=$(id).value;return v.trim()===''?NaN:Number(v)}
+function compare(a,b){return a.toLocaleString(undefined,{maximumFractionDigits:2})+' → '+b.toLocaleString(undefined,{maximumFractionDigits:2})+(a>0?' ('+((b/a-1)*100).toFixed(1)+'% change)':'')}
+function calc(){let s=Array.from({length:7},(_,i)=>val('s'+i));$('total').textContent=s.every(v=>Number.isInteger(v)&&v>=0)?'Entered SPECIAL total: '+s.reduce((a,b)=>a+b,0)+' (legality not verified)':'Enter all seven SPECIAL values.';let [a,b,c,d]=['xp0','xp1','k0','k1'].map(val);$('xpo').textContent=[a,b].every(v=>Number.isFinite(v)&&v>=0)?'XP per kill: '+compare(a,b)+([c,d].every(v=>Number.isFinite(v)&&v>=0)?'\nXP per hour: '+compare(a*c,b*d):''):'Enter measured XP values.';let [e,f,g,h]=['d0','d1','t0','t1'].map(val);$('do').textContent=[e,f,g,h].every(Number.isFinite)&&e>=0&&f>=0&&g>0&&h>0?'Measured DPS: '+compare(e/g,f/h):'Enter damage and positive elapsed times.'}
+$('save').onclick=()=>{let b=Object.fromEntries(keys.map(k=>[k,$(k).value]));let i=builds.findIndex(x=>x.name===b.name);if(i<0)builds.push(b);else builds[i]=b;persist();$('saved').value=builds.indexOf(b)};
+$('load').onclick=()=>{let b=builds[$('saved').value];if(b){keys.forEach(k=>$(k).value=b[k]??'');calc()}};
+$('remove').onclick=()=>{if(builds.length&&confirm('Delete selected build?')){builds.splice(Number($('saved').value),1);persist()}};
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(builds,null,2)],{type:'application/json'}));a.download='vault76-builds.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('import').onchange=async()=>{try{let b=JSON.parse(await $('import').files[0].text());if(!Array.isArray(b)||!b.every(x=>x&&typeof x.name==='string'&&keys.every(k=>x[k]===undefined||typeof x[k]==='string')))throw Error();builds.push(...b);persist()}catch{alert('Invalid build file')}};
+document.addEventListener('input',calc);refresh();calc();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
